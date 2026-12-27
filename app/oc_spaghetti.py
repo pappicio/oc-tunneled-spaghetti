@@ -487,12 +487,24 @@ class Watch:
         return cmd != "resume" or self.printer.gcode(self.printer.base(self.cfg["moonraker_url"]), "RESUME")
 
     def test_message(self):
+        """What an alert shows: the text in the console of Mainsail, the macro, the message. The macro only with the printer
+        at rest, and never one that pauses, cancels or stops."""
         c = self.cfg
+        run, words = "", c["nt_macro"].replace(";", " ").split()
+        if words:
+            run = ("skipped" if words[0].upper() in ("PAUSE", "CANCEL_PRINT", "M25", "M112") else
+                   "run" if self.state in ("standby", "complete", "cancelled") else "busy")
+
+        def console():
+            self.printer.gcode(self.base, 'RESPOND TYPE=error MSG="oc-spaghetti: TEST, print failure detected (risk %.2f)"' % c["threshold"])
+            if run == "run":
+                self.printer.gcode(self.base, c["nt_macro"])
+        threading.Thread(target=console, daemon=True).start()
         it = self.italian(c)
         sample = (self.filename or "test.gcode", self.layer or 12, self.layers if self.layer else 200, self.seconds if self.seconds >= 1 else 4980)
         ok, why = self.send({"title": "PROVA - Allarme stampa" if it else "TEST - Print alert",
                              "message": self.text(c, it, c["threshold"], "risk", sample), "photo": c["nt_photo"]})
-        return {"sent": ok, "reason": why}
+        return {"sent": ok, "reason": why, "macro": run}
 
 
 class Handler(BaseHTTPRequestHandler):

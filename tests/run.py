@@ -195,7 +195,21 @@ try:
 
     check("test of the page", call("/api/test", {})[1]["score"] == 0.2 and call("/api/frame")[1][:2] == b"\xff\xd8")
     fake["events"].clear()
-    check("test message", call("/api/notify-test", {})[1] == {"sent": True, "reason": ""} and fake["events"][0]["title"] == "TEST - Print alert")
+    def test(state, macro):
+        fake.update(state=state)
+        wait(lambda: now()["printer_state"] == state)
+        call("/api/config", {"nt_macro": macro})
+        fake["gcode"].clear()
+        fake["events"].clear()
+        answer = call("/api/notify-test", {})[1]
+        wait(lambda: len(fake["gcode"]) >= (2 if answer["macro"] == "run" else 1))
+        time.sleep(0.3)
+        return answer, ["TEST" if "TEST" in g else g for g in fake["gcode"]]
+    check("test message", test("standby", "") == ({"sent": True, "reason": "", "macro": ""}, ["TEST"]) and fake["events"][0]["title"] == "TEST - Print alert")
+    check("test: console, then the macro", test("standby", "MY_ALERT A=1") == ({"sent": True, "reason": "", "macro": "run"}, ["TEST", "MY_ALERT A=1"]), fake["gcode"])
+    check("test: the macro goes once", "macro" not in fake["events"][0])
+    check("test: never PAUSE", test("standby", "pause") == ({"sent": True, "reason": "", "macro": "skipped"}, ["TEST"]), fake["gcode"])
+    check("test during a print: no macro", test("printing", "MY_ALERT") == ({"sent": True, "reason": "", "macro": "busy"}, ["TEST"]), fake["gcode"])
     before = call("/api/config")[1]
     after = call("/api/config", {"interval": 99, "threshold": "x", "action": "boom", "quad": [1, 2], "camera_url": "file:///etc/passwd", "model": 5, "lang": []})
     check("bad settings", after[0] == 200 and after[1] == dict(before, interval=30.0), after)
