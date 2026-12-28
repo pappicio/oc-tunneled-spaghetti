@@ -56,12 +56,25 @@ The camera is `http://opencreatorsoc.local:8080/?action=snapshot`; it can be cha
 
 Like every vision model it can miss failures and give false alarms. **It does not replace watching your printer.**
 
+## On the touchscreen
+
+With [HappyScreen](https://opencreatorcfw.github.io/happyscreen/) 0.8.0 or newer the printer's touchscreen can have a **Spaghetti**
+page. Turn on **Add to HappyScreen** in the web page and tick what you want there; it is saved at once. It is off until you want it.
+On the screen: **Settings**, **HappyPlugins**, or hold a widget on the home screen and add **Spaghetti**.
+
+- It can show the risk of now and the last alert, switch detection on and off (always, or for this print only), resume a paused
+  print (two taps), test the picture of now and send a test notification.
+- The choice is kept on the printer, so it is the same for this plugin and for oc-spaghetti.
+- The page talks with this plugin through Moonraker, never through Klipper, and only while it is open. The API Server of the printer
+  (1.25.0 or newer) puts it there and takes it away.
+
 ## Files
 
 | | |
 |---|---|
 | `app/oc_spaghetti.py` | the service: printer, camera, alarms, page (standard library) |
 | `app/detector.py` | the model, in its own process |
+| `app/screen.py`, `app/happypage.py`, `app/happyscreen.py` | the page on the touchscreen of the printer |
 | `app/notifier.py` | finds the notifier and sends the alerts |
 | `scripts/libraries.sh` | the Python environment |
 | `tests/run.py` | the whole service against a fake printer, camera and notifier |
@@ -82,6 +95,7 @@ For itself, this plugin also installs or checks:
 
 - NCNN, numpy and Pillow in `~/oc_spaghetti_venv` (removed with the plugin)
 - the Mainsail menu entry of the SBC
+- if you turn it on, its page on the touchscreen of the printer (removed with the plugin)
 
 - After `oc-plugin link` nothing asks for a password. Without the link the installer asks user, SSH port and password of the
   other machine; the password goes to `ssh` only and is not stored.

@@ -24,7 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import notifier  # noqa: E402
+from happyscreen import ask  # noqa: E402
 from net import by_ip, resolve  # noqa: E402
+from screen import PAGE, Screen  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 with open(os.path.join(ROOT, "opencreator-plugin.json"), encoding="utf-8") as _f:
@@ -32,6 +34,7 @@ with open(os.path.join(ROOT, "opencreator-plugin.json"), encoding="utf-8") as _f
 CREATOR = "opencreatorsoc.local"
 MONITOR = os.environ.get("OC_MODE_MONITOR") or "http://127.0.0.1:8765"
 LOCAL_MOONRAKER = os.environ.get("OC_LOCAL_MOONRAKER") or "http://127.0.0.1:7125"
+API_PORT = int(os.environ.get("OC_PRINTER_API_PORT") or 8765)
 JPEG_MAX = 4 * 1024 * 1024
 ALERTS_PER_PRINT, ALERTS_KEEP = 40, 200
 PHOTO = re.compile(r"[A-Za-z0-9._-]{1,86}\.jpg")
@@ -53,6 +56,10 @@ DEFAULTS = {
 
 def log(text):
     print("[OC Tunneled Spaghetti] %s %s" % (time.strftime("%d/%m %H:%M:%S"), text), flush=True)
+
+
+def printer_ip():
+    return resolve(os.environ.get("OC_PRINTER_HOST") or CREATOR)
 
 
 def merged(old, new):
@@ -380,6 +387,8 @@ class Watch:
             self.state, self.printing = state, state == "printing" and started
             if state != "paused":
                 self.safety = None
+            if got and state != "printing":
+                self.check = None               # the pause worked: printing again later is the user's own choice
             self.watching = bool(c["enabled"] and state == "printing" and not self.ignored and self.manual is not False
                                  and (started or self.manual))
         self.look_after(c, time.monotonic(), got is not None and state == "printing")
@@ -443,6 +452,13 @@ class Watch:
 
     # ---- page
 
+    def test_frame(self):
+        """The frame of now with the saved settings, and no action."""
+        jpeg = camera(self.cfg["camera_url"])
+        if not jpeg:
+            raise ConnectionError("camera not answering")
+        return self.model.score(self.cfg["model"], jpeg, self.cfg["quad"], keep=False)
+
     def status(self):
         with self.lock:
             now, r = time.monotonic(), self.last or {}
@@ -479,7 +495,7 @@ class Watch:
             elif cmd == "start":
                 self.ignored, self.manual = False, True
             else:
-                self.safety, self.cooldown = None, time.monotonic() + self.cfg["cooldown"]
+                self.safety, self.check, self.cooldown = None, None, time.monotonic() + self.cfg["cooldown"]
             if cmd in ("ignore", "stop", "resume"):
                 self.streak = 0
         if cmd in ("ignore", "stop"):
@@ -508,7 +524,7 @@ class Watch:
 
 
 class Handler(BaseHTTPRequestHandler):
-    watch, timeout = None, 15
+    watch, screen, timeout = None, None, 15
 
     def log_message(self, *args):
         pass
@@ -539,6 +555,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/frame":
             jpeg = camera(w.cfg["camera_url"])
             return self.reply(200, jpeg, "image/jpeg") if jpeg else self.reply(502, {"error": "camera not answering"})
+        if path == "/api/screen":
+            return self.reply(200, self.screen.for_web(self.screen.fresh()))
         work = {"/api/status": w.status, "/api/history": w.history, "/api/config": lambda: w.cfg, "/api/alerts": w.photos}.get(path)
         return self.reply(200, work()) if work else self.reply(404, {"error": "not found"})
 
@@ -563,12 +581,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, w.status()) if w.command(data.get("cmd")) else self.reply(400, {"error": "action failed"})
         if path == "/api/notify-test":
             return self.reply(200, w.test_message())
-        if path == "/api/test":         # the frame of now with the saved settings, and no action
-            jpeg = camera(w.cfg["camera_url"])
-            if not jpeg:
-                return self.reply(502, {"error": "camera not answering"})
+        if path == "/api/screen":
             try:
-                r = w.model.score(w.cfg["model"], jpeg, w.cfg["quad"], keep=False)
+                return self.reply(200, self.screen.for_web(self.screen.set(data)))
+            except ValueError as e:
+                return self.reply(400, {"error": str(e)})
+            except OSError:
+                return self.reply(500, {"error": "cannot save"})
+        if path == "/api/test":
+            try:
+                r = w.test_frame()
+            except ConnectionError as e:
+                return self.reply(502, {"error": str(e)})
             except (OSError, ValueError) as e:
                 return self.reply(500, {"error": str(e)})
             return self.reply(200, {"score": r["score"], "tiles": r["tiles"], "decode_ms": round(r["decode_ms"]),
@@ -588,12 +612,20 @@ def main():
     p.add_argument("--data-dir", default=os.path.expanduser("~/printer_data/oc_spaghetti_data"))
     p.add_argument("--port", type=int, default=8793)
     p.add_argument("--python", default=os.path.expanduser("~/oc_spaghetti_venv/bin/python"), help="the one with ncnn")
+    p.add_argument("--remove-page", action="store_true", help="take the page off the touchscreen, and end")
     a = p.parse_args()
+    if a.remove_page:
+        try:
+            print(ask(printer_ip(), API_PORT, "cmd/oc-happyscreen", json.dumps({"remove": PAGE}).encode()).get("stdout", "").strip())
+        except (OSError, ValueError):
+            pass                # no page there, or the printer is off
+        return
     try:
         os.nice(10)             # Klipper comes first
     except OSError:
         pass
     Handler.watch = w = Watch(a.data_dir, Model(a.python))
+    Handler.screen = Screen(w, VERSION, os.path.join(a.data_dir, "screen.json"), printer_ip, log, API_PORT)
     server = ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
     server.daemon_threads = True
 
@@ -605,6 +637,7 @@ def main():
                 log("ERROR: %s: %s" % (type(e).__name__, e))
                 w.stop.wait(5)
     threading.Thread(target=forever, daemon=True).start()
+    Handler.screen.start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
     log("%s, web page on port %d" % (VERSION, a.port))
