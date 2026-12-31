@@ -34,7 +34,7 @@ On the SBC, as your normal user (for example `pi`), with Python 3.9 or newer:
 It downloads [NCNN](https://github.com/Tencent/ncnn), numpy and Pillow, ready-made (about 30 MB), in an environment of its own,
 `~/oc_spaghetti_venv`, and there the two models (23 MB, checked with their SHA-256), with the progress on the screen. On 32 bit systems numpy and Pillow come from `apt`: `sudo` may ask your password.
 
-Then open `http://opencreatorsbc.local:8793/` (also in the Mainsail menu, "OC Spaghetti"). Start with the action "Alert only", check
+Then open `http://<SBC IP>:8793/` (also in the Mainsail menu, "OC Spaghetti"). Start with the action "Alert only", check
 the history on a few prints, then choose pause or cancel. Remove it with `oc-plugin remove oc-tunneled-spaghetti`: settings and
 photos stay in `~/printer_data/oc_spaghetti_data`.
 
@@ -52,7 +52,7 @@ looked for at every message: [oc-tunneled-notifier](https://github.com/pappicio/
 [opencreator_notifier](https://github.com/pappicio/opencreator_notifier) on the printer. Without it everything else works: the pause
 never goes through the notifier.
 
-The camera is `http://opencreatorsoc.local:8080/?action=snapshot`; it can be changed in the page.
+The camera is `http://<printer IP>:8080/?action=snapshot`; it can be changed in the page.
 
 Like every vision model it can miss failures and give false alarms. **It does not replace watching your printer.**
 
@@ -86,10 +86,10 @@ machines, and installs the missing ones:
 
 | Machine | Plugin | What it is for |
 |---|---|---|
-| Creator 5 | [opencreator-mdns](https://github.com/pappicio/opencreator-mdns) | the name `opencreatorsoc.local` |
 | Creator 5 | [api-server](https://github.com/pappicio/api-server) | dashboard of the Creator, SoC / tunneled switch, sync with the SBC |
 | SBC | [oc-tunneled-mode-monitor](https://github.com/pappicio/oc-tunneled-mode-monitor) | dashboard of the SBC, SoC / tunneled switch, sync with the Creator |
-| SBC | [oc-tunneled-mdns](https://github.com/pappicio/oc-tunneled-mdns) | the name `opencreatorsbc.local` |
+
+The two machines find each other with OpenCreator's own link ([oc-plugin link](https://opencreatorcfw.github.io/cfw/rpi-klipper/link/)): mDNS is not needed any more. The plugins opencreator-mdns and oc-tunneled-mdns are removed when all the plugins on both machines are up to date.
 
 For itself, this plugin also installs or checks:
 
