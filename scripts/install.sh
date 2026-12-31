@@ -23,7 +23,7 @@ if IP="$("$PYTHON" -I "$PLUGIN_DIR/scripts/oc_other.py" has sep-ai 0 2>/dev/null
     fi
 fi
 
-say "[1/3] The printer and the SBC: mDNS, API Server, Mode Monitor"
+say "[1/3] The printer and the SBC: API Server, Mode Monitor"
 sh "$PLUGIN_DIR/scripts/oc-peer.sh" sbc "${1:-}" || true
 say "[2/3] Libraries and models of the detector"
 sh "$PLUGIN_DIR/scripts/libraries.sh"
