@@ -2,7 +2,7 @@
   "id": "oc-tunneled-spaghetti",
   "name": "OC Tunneled Spaghetti",
   "version": "1.2.0",
-  "description": "OC Spaghetti for the SBC: detects failed prints (spaghetti) from the camera of the printer, with the PrintGuard models on NCNN. Pause, cancel, alert or nozzles off after a timeout. In Python, nothing runs on the printer. Web page on port 8793.",
+  "description": "OC Spaghetti for the SBC: detects failed prints (spaghetti) from the camera of the printer, with the PrintGuard models on NCNN. Pause, cancel, alert or nozzles off after a timeout. In Python, nothing runs on the printer. Web page on port 8793. Provided as is, without any warranty: the author accepts no liability of any kind for any damage. Whoever installs or uses it does so at their own risk and under their own full responsibility.",
   "author": "pappicio",
   "homepage": "https://github.com/pappicio/oc-tunneled-spaghetti",
   "requires": {
